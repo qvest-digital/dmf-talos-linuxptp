@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/qvest-digital/dmf-talos-linuxptp/compare/v1.0.0...v1.0.1) (2026-12-03)
+
+
+### Continuous Integration
+
+* add Trivy SBOM and vulnerability gate to image builds ([#3](https://github.com/qvest-digital/dmf-talos-linuxptp/issues/3)) ([8ce9e09](https://github.com/qvest-digital/dmf-talos-linuxptp/commit/8ce9e09824fa769ecafba1b6be1dcb7181e8e3f9))
+
 ## 1.0.0 (2026-08-20)
 
 
