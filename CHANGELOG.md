@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/qvest-digital/dmf-talos-linuxptp/compare/v1.0.1...v1.0.2) (2026-12-09)
+
+
+### Continuous Integration
+
+* release with the DMF Access app token ([#5](https://github.com/qvest-digital/dmf-talos-linuxptp/issues/5)) ([0e1b9c2](https://github.com/qvest-digital/dmf-talos-linuxptp/commit/0e1b9c235a47da99a4bee7647c76131971f581a4))
+
 ## [1.0.1](https://github.com/qvest-digital/dmf-talos-linuxptp/compare/v1.0.0...v1.0.1) (2026-12-03)
 
 
