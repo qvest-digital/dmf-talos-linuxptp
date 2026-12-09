@@ -3,10 +3,10 @@ name: release
 # release-please opens and maintains the release PR; merging it cuts a release
 # and the publish job in the same run builds the image for it.
 #
-# release-please runs under a personal access token so that the release PR is
-# authored by a user rather than by GITHUB_TOKEN, whose pull requests do not
-# trigger workflows: the build never runs on them and they sit at
-# action_required until someone approves each one by hand.
+# release-please runs under an installation token of the DMF Access GitHub
+# App rather than under GITHUB_TOKEN, whose pull requests do not trigger
+# workflows: the build never runs on them and they sit at action_required
+# until someone approves each one by hand.
 #
 # publish stays in this workflow rather than moving to the release event, and
 # stays on GITHUB_TOKEN. Pushing from a workflow is also what links the package
@@ -34,10 +34,23 @@ jobs:
       tag: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
+      # An installation token of the DMF Access GitHub App, valid for this
+      # run and this repository only. Issues write covers the labels
+      # release-please puts on its pull request.
+      - name: Get app token
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.DMF_ACCESS_CLIENT_ID }}
+          private-key: ${{ secrets.DMF_ACCESS_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
       - uses: googleapis/release-please-action@v5
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.token.outputs.token }}
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
 
