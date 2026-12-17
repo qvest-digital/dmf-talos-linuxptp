@@ -1,6 +1,6 @@
 # dmf-talos-linuxptp
 
-linuxptp on `scratch`: three statically linked binaries and a licence file,
+linuxptp on `scratch`: three statically linked binaries and their licence texts,
 about 1.3 MB unpacked.
 
 It exists because immutable, container-optimised Linux distributions such as
@@ -58,4 +58,24 @@ is this repository's, not linuxptp's. The linuxptp version is pinned in the
 
 GPL-2.0-or-later, following linuxptp itself. The `Dockerfile` pins the exact
 upstream tag and commit the binaries are built from, and the image ships
-upstream's licence text at `/usr/share/licenses/linuxptp/COPYING`.
+upstream's licence text at `/usr/share/licenses/linuxptp/COPYING`. The binaries
+are linked statically against musl libc (MIT), whose licence text is at
+`/usr/share/licenses/musl/COPYRIGHT`.
+
+## Sources
+
+The binaries are built from these sources, pinned in the `Dockerfile`. The
+image label `com.qvest-digital.corresponding-source` points to this section.
+
+- linuxptp: tag
+  [v4.4](https://github.com/richardcochran/linuxptp/tree/v4.4), commit
+  `0188667308e62b6ac61151193320ec052e2fd023`
+- musl:
+  [musl-1.2.5.tar.gz](https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz),
+  SHA-256 `a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4`
+- Alpine's recipe and patches for that musl (package musl-dev 1.2.5-r12):
+  [aports main/musl](https://gitlab.alpinelinux.org/alpine/aports/-/tree/5245849e14d213abe18d589b4b80d65793327940/main/musl)
+  at commit `5245849e14d213abe18d589b4b80d65793327940`
+
+When one of these pins changes in the `Dockerfile`, this list changes with
+it.
