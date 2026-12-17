@@ -73,9 +73,10 @@ image label `com.qvest-digital.corresponding-source` points to this section.
 - musl:
   [musl-1.2.5.tar.gz](https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz),
   SHA-256 `a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4`
-- Alpine's recipe and patches for that musl (package musl-dev 1.2.5-r12):
+- Alpine's recipe and patches for that musl (package musl-dev 1.2.5-r12, the
+  revision the build checks the linked musl-dev against):
   [aports main/musl](https://gitlab.alpinelinux.org/alpine/aports/-/tree/5245849e14d213abe18d589b4b80d65793327940/main/musl)
   at commit `5245849e14d213abe18d589b4b80d65793327940`
 
 When one of these pins changes in the `Dockerfile`, this list changes with
-it.
+it. The aports commit is the one that carries that package revision.
