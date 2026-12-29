@@ -58,6 +58,8 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
+    env:
+      GRYPE: anchore/grype@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 # v0.124.0
     steps:
       - uses: actions/checkout@v4
 
@@ -92,40 +94,47 @@ jobs:
       # what a finding was matched against is the file that is kept.
       #
       # The image holds static binaries on scratch: no package database and
-      # no build info Trivy can read, so it catalogues nothing. linuxptp is
-      # added as a component from the tag, commit and repository the
-      # Dockerfile pins and verifies. No advisory database Trivy matches
-      # covers that purl, and the musl linked into the binaries is not
-      # recorded at all, so the gate has nothing to match.
+      # no build info Trivy can read, so it catalogues nothing. linuxptp,
+      # chrony and musl are added as components from what the Dockerfile pins
+      # and verifies. grype matches linuxptp and chrony by CPE and musl by its
+      # Alpine package; Trivy matches none of them.
       - name: Generate SBOM and vulnerability report
         env:
           REF: ghcr.io/${{ github.repository }}:${{ needs.release-please.outputs.version }}
         run: |
           trivy image --quiet --format cyclonedx --output sbom.trivy.json "$REF"
-          tag=$(sed -n 's/^ARG LINUXPTP_REF=//p' Dockerfile)
-          commit=$(sed -n 's/^ARG LINUXPTP_COMMIT=//p' Dockerfile)
-          repo=$(sed -n 's/^ARG LINUXPTP_REPO=//p' Dockerfile)
-          test -n "$tag" && test -n "$commit" && test -n "$repo"
-          jq --arg tag "$tag" --arg commit "$commit" --arg repo "$repo" '
-            ("pkg:github/richardcochran/linuxptp@" + $tag) as $purl
-            | .metadata.component["bom-ref"] as $root
-            | .components += [{"bom-ref": $purl, type: "application",
-                name: "linuxptp", version: ($tag | ltrimstr("v")), purl: $purl,
-                licenses: [{license: {id: "GPL-2.0-or-later"}}],
-                pedigree: {commits: [{uid: $commit, url: $repo}]}}]
+          pin() { sed -n "s/^ARG $1=//p" Dockerfile; }
+          for v in LINUXPTP_REF LINUXPTP_COMMIT LINUXPTP_REPO CHRONY_REF CHRONY_COMMIT CHRONY_REPO \
+                   MUSL_VERSION MUSL_PKGREL ALPINE_VERSION; do
+            test -n "$(pin "$v")"
+          done
+          jq --arg musl "$(pin MUSL_VERSION)-r$(pin MUSL_PKGREL)" --arg alpine "$(pin ALPINE_VERSION | head -1)" \
+             --arg ptag "$(pin LINUXPTP_REF)" --arg pcommit "$(pin LINUXPTP_COMMIT)" --arg prepo "$(pin LINUXPTP_REPO)" \
+             --arg ctag "$(pin CHRONY_REF)" --arg ccommit "$(pin CHRONY_COMMIT)" --arg crepo "$(pin CHRONY_REPO)" '
+            def comp($name; $purl; $cpe; $tag; $lic; $commit; $repo):
+              {"bom-ref": $purl, type: "application", name: $name,
+               version: ($tag | ltrimstr("v")), purl: $purl,
+               cpe: "cpe:2.3:a:\($cpe):\($tag | ltrimstr("v")):*:*:*:*:*:*:*",
+               licenses: [{license: {id: $lic}}],
+               pedigree: {commits: [{uid: $commit, url: $repo}]}};
+            .metadata.component["bom-ref"] as $root
+            | [comp("linuxptp"; "pkg:github/richardcochran/linuxptp@" + $ptag; "linuxptp_project:linuxptp"; $ptag; "GPL-2.0-or-later"; $pcommit; $prepo),
+               comp("chrony"; "pkg:gitlab/chrony/chrony@" + $ctag; "tuxfamily:chrony"; $ctag; "GPL-2.0-only"; $ccommit; $crepo),
+               {"bom-ref": "musl", type: "library", name: "musl", version: $musl,
+                purl: "pkg:apk/alpine/musl@\($musl)?arch=x86_64&distro=alpine-\($alpine)"}] as $new
+            | .components += $new
             | .dependencies |= map(if .ref == $root
-                then .dependsOn += [$purl] else . end)' \
+                then .dependsOn += [$new[]["bom-ref"]] else . end)' \
             sbom.trivy.json > sbom.cdx.json
           trivy sbom --quiet --format spdx-json --output sbom.spdx.json sbom.cdx.json
-          trivy sbom --quiet --format json --output report.json sbom.cdx.json
-          # What the gate below sees, and what .trivyignore.yaml accepts.
-          # report.json keeps every finding regardless.
+          # The gate below fails on HIGH and CRITICAL of these. report.json
+          # keeps every finding: unfixed and accepted ones under ignoredMatches.
+          docker run --rm -v "$PWD:/s" -w /s "$GRYPE" sbom:sbom.cdx.json \
+            --only-fixed --show-suppressed -o json=report.json -o table=report.txt
           {
-            echo '### Trivy: fixable HIGH and CRITICAL'
+            echo '### grype: fixable findings'
             echo '```'
-            trivy sbom --quiet --format table --severity HIGH,CRITICAL \
-              --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
-              sbom.cdx.json
+            cat report.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -154,8 +163,8 @@ jobs:
             "$SUBJECT" sbom.cdx.json:application/vnd.cyclonedx+json
 
       # Last, so a finding fails the job without holding back the push. A
-      # finding accepted in .trivyignore.yaml does not fail it.
+      # finding accepted in .grype.yaml does not fail it.
       - name: Fail on fixable HIGH and CRITICAL
         run: |
-          trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed \
-            --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json
+          docker run --rm -v "$PWD:/s:ro" -w /s "$GRYPE" sbom:sbom.cdx.json \
+            --only-fixed --fail-on high

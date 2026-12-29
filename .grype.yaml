@@ -1,0 +1,10 @@
+# Known vulnerabilities the gates in ci.yml and release.yml do not fail on.
+#
+# An entry names one vulnerability in one package version, so the same
+# finding in any other version fails the gate again. A comment on the entry
+# says why the finding is accepted. Accepted findings stay in report.json and
+# are listed as suppressed in the job summary.
+#
+# Format: https://oss.anchore.com/docs/guides/vulnerability/filter-results/
+
+ignore: []
